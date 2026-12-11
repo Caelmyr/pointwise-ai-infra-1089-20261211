@@ -4,6 +4,18 @@ from ..plates import open_kit
 from ..reader import verified_receipt
 
 
+def locked_kit(archive, kit_id, record=None):
+    """Return the card a record was actually scanned under.
+
+    The ledger stores the carried card with every ticket, so a later swap,
+    archived master page or restart cannot re-authorize an old ticket under a
+    different card.
+    """
+    if record is not None and record.get('kit'):
+        return open_kit(record['kit'])
+    return open_kit(archive.fetch('kit', '', kit_id))
+
+
 def original(record, kit):
     receipt = verified_receipt(get(record, 'receipt'))
     reading = get(record, 'reading')
@@ -19,7 +31,7 @@ def export(archive, kit_id):
     kit = open_kit(archive.fetch('kit', '', kit_id))
     records = archive.branch('retrieval', kit_id)
     for record in records:
-        original(record, kit)
+        original(record, locked_kit(archive, kit_id, record))
     envelope = {'kit': kit, 'records': records}
     return dict(envelope, stamp=stamp(envelope))
 
@@ -31,7 +43,8 @@ def review_export(body):
         raise ValueError('retrieval mailbag was changed')
     records = {}
     for raw in handover:
-        item = original(raw, kit)
+        carried = open_kit(raw['kit']) if raw.get('kit') else kit
+        item = original(raw, carried)
         if records.setdefault(item['object'], item) != item:
             raise ValueError('mailbag gives conflicting routes for one physical object')
     return {'kit': kit['kit'], 'retrieved': sorted(identity for identity, item in records.items() if item['box']),

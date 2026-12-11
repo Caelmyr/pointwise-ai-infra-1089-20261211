@@ -13,18 +13,31 @@ def tallies(rows):
 
 
 def outline(body):
+    """Merge the whole edition before counting marks seen exactly once.
+
+    File layout is transport only: a capture repeated across slices must not
+    turn one witness into two.  Per-file and per-station figures remain as
+    diagnostics, but never drive the coverage gap.
+    """
     book = CropBook.receive(body)
     tokens = Counter()
-    singleton_total = 0
     fragments = []
+    stations = {}
     for name, rows in book.chunks:
-        local = tallies(row for row in rows if book.valid(row))
-        single = sum(count == 1 for count in local.values())
-        mass = sum(local.values())
-        fragments.append({'file': name, 'sightings': mass, 'one_seen': single})
-        singleton_total += single
+        live = [row for row in rows if book.valid(row)]
+        local = tallies(live)
+        fragments.append({'file': name, 'sightings': sum(local.values()),
+                          'one_seen': sum(count == 1 for count in local.values())})
         tokens.update(local)
+        for row in live:
+            stations.setdefault(row.station, Counter())[row.mark] += row.count
     seen = sum(tokens.values())
-    missing = str(Fraction(singleton_total, seen)) if seen else None
-    return {'revision': book.revision, 'stamp': book.mark(), 'sightings': seen, 'one_seen': singleton_total,
-            'coverage_gap': missing, 'marks': dict(sorted(tokens.items())), 'fragments': fragments}
+    single = sum(count == 1 for count in tokens.values())
+    missing = str(Fraction(single, seen)) if seen else None
+    views = [{'station': station, 'sightings': sum(seen_here.values()),
+              'one_seen': sum(count == 1 for count in seen_here.values()),
+              'marks': dict(sorted(seen_here.items()))}
+             for station, seen_here in sorted(stations.items())]
+    return {'revision': book.revision, 'stamp': book.mark(), 'sightings': seen, 'one_seen': single,
+            'coverage_gap': missing, 'marks': dict(sorted(tokens.items())), 'fragments': fragments,
+            'stations': views}

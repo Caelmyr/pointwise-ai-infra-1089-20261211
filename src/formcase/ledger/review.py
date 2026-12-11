@@ -1,7 +1,7 @@
 """Inspect the indexed ledger while using stable paging within a named traveling kit."""
 from ..observations import get, name, whole
 from ..plates import open_kit
-from .exports import original
+from .exports import locked_kit, original
 
 
 def receipt_page(archive, body):
@@ -13,7 +13,7 @@ def receipt_page(archive, body):
         archive.fetch('retrieval', key, first)
     width = whole(body.get('limit', 50), 'page width', 1, 200)
     found = archive.page('retrieval', key, first or '', width+1)
-    items = [original(record, kit) for record in found[:width]]
+    items = [original(record, locked_kit(archive, key, record)) for record in found[:width]]
     return {'kit': key, 'receipts': items, 'next': items[-1]['object'] if len(found) > width else None}
 
 
@@ -39,6 +39,6 @@ def contact_sheet(archive, body):
         if not package or not document:
             catalogue.append({'kit': kit_id, 'object': transport, 'state': 'absent'})
         else:
-            receipt = original(document, open_kit(package))
+            receipt = original(document, locked_kit(archive, kit_id, document))
             catalogue.append({'kit': kit_id, 'object': transport, 'state': 'present', 'receipt': receipt})
     return {'records': catalogue, 'absent': sum(item['state']=='absent' for item in catalogue)}

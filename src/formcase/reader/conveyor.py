@@ -44,7 +44,9 @@ def review_queue(body):
         if work['outcome'] != 'manual-comparison':
             continue
         rack.append({'kit': kit, 'object': identity, 'mark': work['mark'], 'edition': work['edition'],
-                     'instruction': 'find-printed-word' if work['reason'] == 'mark-unlisted' else 'compare-original-crop'})
+                     'reason': work['reason'],
+                     'instruction': ('add-word-page' if work['reason'] == 'mark-unlisted'
+                                     else 'add-reference-page')})
     return {'remaining': len(rack), 'rack': rack}
 
 

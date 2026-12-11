@@ -48,7 +48,7 @@ class TestReader(unittest.TestCase):
         self.assertEqual(3, orders['total'])
         self.assertEqual(['single-box','spot-1'], [line['bin'] for line in orders['boxes']])
         self.assertEqual([{'kit':'pocket-1','object':'unknown','reason':'mark-unlisted'}], orders['manual'])
-        self.assertEqual('find-printed-word', review_queue({'receipts': submitted})['rack'][0]['instruction'])
+        self.assertEqual('add-word-page', review_queue({'receipts': submitted})['rack'][0]['instruction'])
 
     def test_transfer_reconciliation_detects_unlisted_wrong_and_blocked_objects(self):
         arrivals = [{'transfer': 'r-1', 'kit': 'pocket-1', 'object': 'direct', 'box': 'opposite'},

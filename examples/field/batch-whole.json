@@ -1,0 +1,13 @@
+{
+  "revision": "print-jan",
+  "shards": [
+    {"label": "museum-yard", "captures": [
+      {"capture": "capture-a", "revision": "print-jan", "mark": "chisel", "station": "north", "state": "confirmed", "count": 2},
+      {"capture": "capture-b", "revision": "print-jan", "mark": "punch", "station": "north", "state": "confirmed", "count": 1},
+      {"capture": "capture-c", "revision": "print-jan", "mark": "punch", "station": "south", "state": "confirmed", "count": 1},
+      {"capture": "capture-f", "revision": "print-jan", "mark": "seal", "station": "north", "state": "confirmed", "count": 2},
+      {"capture": "capture-g", "revision": "print-jan", "mark": "seal", "station": "south", "state": "confirmed", "count": 1},
+      {"capture": "capture-d", "revision": "print-jan", "mark": null, "station": "south", "state": "blank", "count": 0}
+    ]}
+  ]
+}

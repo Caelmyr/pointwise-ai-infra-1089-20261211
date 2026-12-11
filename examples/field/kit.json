@@ -1,0 +1,11 @@
+{
+  "kit": "portable-4",
+  "slots": 1,
+  "base": {"chisel": ["box-c"], "punch": ["box-p", "box-q"]},
+  "words": {"seal": ["box-s"]},
+  "proofs": ["reference-punch"],
+  "readings": [
+    {"object": "rubbing-18", "mark": "punch", "observed": [10, 21, 19, 40]},
+    {"object": "rubbing-19", "mark": "seal"}
+  ]
+}

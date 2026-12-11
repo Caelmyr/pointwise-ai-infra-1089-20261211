@@ -1,9 +1,9 @@
 """Operate the proof archive and the field kit receiving desk."""
-from ..ledger import ChangedKey, collect, compare_mail, contact_sheet, export, original, receipt_page, review_export, store_review
+from ..ledger import ChangedKey, collect, compare_mail, contact_sheet, export, locked_kit, original, receipt_page, review_export, store_review
 from ..markers import (binder, binder_get, check_sheet, classify_changes, lost_references, on_demand, overlaps, reference,
                        ticket, trial)
 from ..observations import difference, get, name, shipment, station_quota, trace
-from ..plates import card_diff, courier, courier_pick, open_kit, prepare, workstation_card
+from ..plates import card_diff, compile_card, courier, courier_pick, open_kit, prepare, workstation_card
 from ..rarity import by_station, exposed_marks, outline, qualify, station_changes, support_delta, verify_request
 from ..reader import check_transfers, finding_priority, locate, review_authority, review_queue, runsheet
 
@@ -11,6 +11,26 @@ from ..reader import check_transfers, finding_priority, locate, review_authority
 def stage(book, body):
     page = reference(body)
     return book.store('reference', page['revision'], page['id'], page)
+
+
+def compile_kit(book, body):
+    """Normal card-building entrance: batch + candidates + forecast in, sealed plan out.
+
+    Frozen per-kit records keep each card's own batch report, so a whole log
+    and an uneven slice of the same log seal identical card content and plan
+    even though their per-file diagnostics differ.
+    """
+    result = compile_card(body, book.branch('reference', name(get(get(body, 'shipment'), 'revision'),
+                                                                 'edition')))
+    if result['state'] == 'packed':
+        kit = result['kit']
+        for page in kit['proofs']:
+            if book.fetch('reference', kit['revision'], page['id']) != page:
+                raise ValueError('packed reference differs from master page')
+        book.store('kit', '', kit['kit'], kit)
+        book.store('plan', '', kit['kit'], result['plan'])
+        book.store('batch', kit['kit'], kit['revision'], result['diagnostics'])
+    return result
 
 
 def pack(book, body):
@@ -24,30 +44,47 @@ def pack(book, body):
     return result
 
 
+def show_plan(boxes, body):
+    """Read back the sealed selection and the batch report it was built on."""
+    kit = boxes.fetch('kit', '', name(get(body, 'kit'), 'kit'))
+    return {'kit': kit['kit'], 'plan': boxes.fetch('plan', '', kit['kit']),
+            'batch': boxes.fetch('batch', kit['kit'], kit['revision'])}
+
+
 def issue(boxes, body):
+    """Issue one locked ticket; retries always return the originally locked one.
+
+    The decision uses the card carried at this moment, and the record seals
+    that card.  Later card swaps, archived master pages or restarts read the
+    old ticket back through the stored card, not the replacement card.
+    """
     item = ticket(body)
     kit = open_kit(boxes.fetch('kit', '', item['kit']))
     old = boxes.find('retrieval', item['kit'], item['object'])
     if old is not None:
         if old['reading'] != item:
             raise ChangedKey('object already handled with a different reading')
-        return original(old, kit)
-    decided = locate(kit, item, boxes.branch('reference', kit['revision']))
-    boxes.store('retrieval', item['kit'], item['object'], {'reading': item, 'receipt': decided})
+        locked = old.get('kit')
+        return original(old, open_kit(locked) if locked else kit)
+    decided = locate(kit, item)
+    boxes.store('retrieval', item['kit'], item['object'],
+                {'reading': item, 'receipt': decided, 'kit': kit})
     return decided
 
 
 def receipt(boxes, body):
-    kit = name(get(body, 'kit'), 'kit')
+    kit_name = name(get(body, 'kit'), 'kit')
     identity = name(get(body, 'object'), 'object')
-    sealed = open_kit(boxes.fetch('kit', '', kit))
-    return original(boxes.fetch('retrieval', kit, identity), sealed)
+    open_kit(boxes.fetch('kit', '', kit_name))
+    record = boxes.fetch('retrieval', kit_name, identity)
+    sealed = open_kit(record['kit']) if record.get('kit') else open_kit(boxes.fetch('kit', '', kit_name))
+    return original(record, sealed)
 
 
 def floor(boxes, body):
     kit = name(get(body, 'kit'), 'kit')
     sealed = open_kit(boxes.fetch('kit', '', kit))
-    records = [original(item, sealed) for item in boxes.branch('retrieval', kit)]
+    records = [original(item, locked_kit(boxes, kit, item)) for item in boxes.branch('retrieval', kit)]
     return {'kit': kit, 'retrieved': sum(row['outcome'] == 'retrieve' for row in records),
             'held': sum(row['outcome'] == 'manual-comparison' for row in records), 'receipts': records}
 
@@ -67,14 +104,15 @@ def export_kit(boxes, body):
 
 def audit_basis(boxes, body):
     kit = show_kit(boxes, body)
-    documented = [original(record, kit) for record in boxes.branch('retrieval', kit['kit'])]
+    documented = [original(record, locked_kit(boxes, kit['kit'], record))
+                  for record in boxes.branch('retrieval', kit['kit'])]
     return review_authority(kit, documented)
 
 
-MODIFY = {'stage': stage, 'pack': pack, 'scan': issue}
-VIEW = {'read': receipt, 'floor': floor, 'kit': show_kit, 'edition-pages': edition_pages, 'mailbag': export_kit,
-        'receipts': receipt_page, 'basis-check': audit_basis, 'courier-log': collect, 'contact-sheet': contact_sheet,
-        'archive-health': lambda boxes, _: store_review(boxes)}
+MODIFY = {'stage': stage, 'pack': pack, 'compile-kit': compile_kit, 'scan': issue}
+VIEW = {'read': receipt, 'floor': floor, 'kit': show_kit, 'kit-plan': show_plan, 'edition-pages': edition_pages,
+        'mailbag': export_kit, 'receipts': receipt_page, 'basis-check': audit_basis, 'courier-log': collect,
+        'contact-sheet': contact_sheet, 'archive-health': lambda boxes, _: store_review(boxes)}
 INDEPENDENT = {'fit': outline, 'intake': shipment, 'intake-diff': difference, 'trace': trace,
                'station-quotas': station_quota, 'station-shares': by_station, 'station-diff': station_changes,
                'station-support': exposed_marks, 'qualify': qualify, 'support-diff': support_delta,

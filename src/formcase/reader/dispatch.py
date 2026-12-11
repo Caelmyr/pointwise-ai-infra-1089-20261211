@@ -2,7 +2,14 @@
 from ..observations import stamp
 
 
-def locate(kit, reading, archive, *, browse_master=True):
+def locate(kit, reading, archive=None, *, browse_master=False):
+    """Decide a physical pickup from the kit actually carried to the desk.
+
+    The master archive is deliberately not consulted: a page left at the
+    station cannot authorize a box for a card that travels without it.  The
+    ``archive`` argument is accepted for older callers but is only a fallback
+    when no carried pages are available at all, never a way to add authority.
+    """
     choices = kit['words'].get(reading['mark'], [])
     proof = None
     if len(choices) == 1:
@@ -10,7 +17,7 @@ def locate(kit, reading, archive, *, browse_master=True):
     elif not choices:
         reason, answer = 'mark-unlisted', None
     else:
-        sources = archive if browse_master else kit['proofs']
+        sources = kit['proofs']
         hits = [leaf for leaf in sources if leaf['revision'] == kit['revision'] and leaf['mark'] == reading['mark']
                 and leaf['box'] in choices and reading['observed'] == leaf['pattern']]
         if len({leaf['box'] for leaf in hits}) == 1:

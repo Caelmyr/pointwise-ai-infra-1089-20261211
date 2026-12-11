@@ -38,6 +38,21 @@ python3 -m formcase floor --input examples/scan.json
 
 `--archive` 在动作前指定 SQLite 台账文件。`fit` 给出全局曝光质量和单见比例。`intake` 检查重发与冲突，`kit` 读回卡片签名，`mailbag` 导出原始读证，`archive-health` 检查本地台账。
 
+编制离线卡的正常入口是 `compile-kit`：给卡号、采集批、种子词条、追加词条、参考页、页位和该班的预计读数，程序自行选定实带内容并封存依据与取舍。`kit-plan` 读回该方案。
+
+```sh
+python3 -m formcase --archive var/desk.sqlite fit --input examples/field/batch-whole.json > var/fit.json
+python3 -m formcase --archive var/desk.sqlite stage --input examples/reference.json
+python3 -c 'import json,sys; fit,kit,book=(json.load(open(p)) for p in sys.argv[1:]); print(json.dumps(dict(kit,shipment=book,calibration=fit)))' \
+  var/fit.json examples/field/kit.json examples/field/batch-whole.json > var/compile.json
+python3 -m formcase --archive var/desk.sqlite compile-kit --input var/compile.json
+python3 -m formcase --archive var/desk.sqlite scan --input examples/scan.json
+python3 -m formcase --archive var/desk.sqlite read --input examples/scan.json
+python3 -m formcase --archive var/desk.sqlite kit-plan --input <(echo '{"kit":"portable-4"}')
+```
+
+`examples/field/replay.sh` 从同一份日志的整包和不均匀切片各走一次签发、扫码和回读，再验证未随卡的主站参考页不能授权、独立携带该页可以授权，以及原票重启后的去向。
+
 ## 资料
 
 - [数据和读板契约](docs/SPEC.md)
